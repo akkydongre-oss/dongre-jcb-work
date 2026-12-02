@@ -182,6 +182,40 @@
 
     footer a { font-weight: 750; }
 
+    .billbook {
+      margin-top: 2rem;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: clamp(1rem, 4vw, 2rem);
+      box-shadow: 0 8px 26px #2221110c;
+    }
+
+    .billbook h2 { margin: 0 0 .25rem; font-size: 1.5rem; }
+    .billbook > p { color: var(--muted); margin: 0 0 1.25rem; }
+    .bill-list { display: grid; gap: .75rem; margin-top: 1.5rem; }
+    .bill-entry {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: .85rem 1rem;
+    }
+    .bill-entry p { margin: 0; }
+    .bill-summary { min-width: 0; }
+    .bill-summary p + p { color: var(--muted); font-size: .9rem; }
+    .bill-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .bill-actions button {
+      min-height: 40px;
+      padding: .4rem .8rem;
+      font-size: .95rem;
+    }
+    .bill-actions .delete-bill { background: #8d2929; }
+    .bill-actions .delete-bill:hover { background: #6e1d1d; }
+    .bill-status { min-height: 1.5em; margin: .75rem 0 0; color: var(--muted); }
+    .bill-status[role="alert"] { color: #a32121; }
     @media (max-width: 640px) {
       .rates { grid-template-columns: 1fr; gap: .7rem; }
       .rate-card { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
@@ -189,11 +223,12 @@
       .form-grid { grid-template-columns: 1fr; }
       .field.full, .estimate, .estimate-note, button { grid-column: 1; }
       .header-call { font-size: .9rem; }
+      .bill-entry { align-items: flex-start; flex-direction: column; }
     }
   </style>
 </head>
 <body>
-  <div class="topbar">खुदाई, जमीन समतल करना, नाली खुदाई और निर्माण कार्य</div>
+  <div class="topbar">सटीक खुदाई, भूमि समतलीकरण और सिविल निर्माण कार्यों में विशेषज्ञता।</div>
   <header>
     <div class="header-inner">
       <a class="brand" href="https://akkydongre-oss.github.io/dongre-jcb-work/">डोंगरे JCB वर्क</a>
@@ -281,6 +316,71 @@
         </div>
       </form>
     </section>
+
+    <section class="billbook" aria-labelledby="billbook-title">
+      <h2 id="billbook-title">बिल बुक</h2>
+      <p>बिल इस ब्राउज़र में सेव होंगे। मशीन दर और ड्राइवर भत्ता हर बिल के लिए भरें; डाउनलोड किए PDF में HP और प्रति घंटा दर नहीं दिखेगी।</p>
+      <form id="bill-form">
+        <div class="form-grid">
+          <div class="field">
+            <label for="bill-customer">ग्राहक का नाम</label>
+            <input id="bill-customer" name="customer" required>
+          </div>
+          <div class="field">
+            <label for="bill-phone">मोबाइल नंबर</label>
+            <input id="bill-phone" name="phone" type="tel" autocomplete="tel" required>
+          </div>
+          <div class="field">
+            <label for="bill-machine">JCB मशीन</label>
+            <select id="bill-machine" name="machine" required>
+              <option value="49">49 HP</option>
+              <option value="74">74 HP</option>
+              <option value="76">76 HP</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="bill-hours">काम के घंटे</label>
+            <input id="bill-hours" name="hours" type="number" min="1" step="1" value="1" required>
+          </div>
+          <div class="field">
+            <label for="bill-rate">मशीन दर (₹ / घंटा)</label>
+            <input id="bill-rate" name="rate" type="number" min="0.01" step="0.01" required>
+          </div>
+          <div class="field">
+            <label for="bill-date">काम की तारीख</label>
+            <input id="bill-date" name="date" type="date" required>
+          </div>
+          <div class="field">
+            <label for="bill-work">काम का प्रकार</label>
+            <select id="bill-work" name="work" required>
+              <option value="">काम चुनें</option>
+              <option>खुदाई</option>
+              <option>जमीन समतल करना</option>
+              <option>नाली / ट्रेंच खुदाई</option>
+              <option>नींव का काम</option>
+              <option>सड़क निर्माण</option>
+              <option>अन्य</option>
+            </select>
+          </div>
+          <div class="field full">
+            <label for="bill-location">काम का स्थान / पता</label>
+            <input id="bill-location" name="location" required>
+          </div>
+          <div class="field">
+            <label for="driver-bhatta">ड्राइवर भत्ता (₹)</label>
+            <input id="driver-bhatta" name="bhatta" type="number" min="0" step="0.01" value="0" required>
+          </div>
+          <div class="estimate" aria-live="polite">
+            <span>कुल बिल (मशीन किराया + ड्राइवर भत्ता)</span>
+            <strong id="bill-total">₹900</strong>
+          </div>
+          <div class="estimate-note">मशीन किराया प्रति घंटे की दर × काम के घंटे से अपने-आप जुड़ जाएगा।</div>
+          <button type="submit" id="save-bill">बिल सेव करें</button>
+        </div>
+      </form>
+      <p id="bill-status" class="bill-status" aria-live="polite"></p>
+      <div id="bill-list" class="bill-list" aria-label="सेव किए गए बिल"></div>
+    </section>
   </main>
 
   <footer>
@@ -294,6 +394,17 @@
     const estimateValue = document.getElementById("estimate-value");
     const dateInput = document.getElementById("booking-date");
     const inr = new Intl.NumberFormat("hi-IN");
+    const billForm = document.getElementById("bill-form");
+    const billMachine = document.getElementById("bill-machine");
+    const billHours = document.getElementById("bill-hours");
+    const billRate = document.getElementById("bill-rate");
+    const bhattaInput = document.getElementById("driver-bhatta");
+    const billTotal = document.getElementById("bill-total");
+    const billDate = document.getElementById("bill-date");
+    const billList = document.getElementById("bill-list");
+    const billStatus = document.getElementById("bill-status");
+    const saveBillButton = document.getElementById("save-bill");
+    const billStorageKey = "dongre-jcb-billbook-v1";
 
     const today = new Date();
     dateInput.min = [
@@ -308,8 +419,234 @@
       estimateValue.textContent = `₹${inr.format(rate * duration)}`;
     }
 
+    function updateBillTotal() {
+      const rate = Number(billRate.value) || 0;
+      const duration = Math.max(0, Number(billHours.value) || 0);
+      const bhatta = Math.max(0, Number(bhattaInput.value) || 0);
+      billTotal.textContent = `₹${inr.format(rate * duration + bhatta)}`;
+    }
+
+    function showBillStatus(message, isError = false) {
+      billStatus.textContent = message;
+      if (isError) billStatus.setAttribute("role", "alert");
+      else billStatus.removeAttribute("role");
+    }
+
+    function readBills() {
+      const saved = localStorage.getItem(billStorageKey);
+      if (saved === null) return [];
+      const bills = JSON.parse(saved);
+      if (!Array.isArray(bills) || bills.some((bill) =>
+        !bill || typeof bill.id !== "string" || typeof bill.customer !== "string" ||
+        typeof bill.phone !== "string" || typeof bill.date !== "string" ||
+        typeof bill.work !== "string" || typeof bill.location !== "string" ||
+        !Number.isFinite(bill.rate) || !Number.isFinite(bill.hours) ||
+        !Number.isFinite(bill.bhatta) || !Number.isFinite(bill.machine)
+      )) {
+        throw new Error("सेव किए गए बिल का डेटा सही प्रारूप में नहीं है।");
+      }
+      return bills;
+    }
+
+    function storeBills(bills) {
+      localStorage.setItem(billStorageKey, JSON.stringify(bills));
+    }
+
+    function createTextElement(tag, text, className = "") {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      if (className) element.className = className;
+      return element;
+    }
+
+    function renderBills(bills) {
+      billList.replaceChildren();
+      if (bills.length === 0) {
+        billList.append(createTextElement("p", "अभी कोई बिल सेव नहीं है।"));
+        return;
+      }
+
+      bills.forEach((bill) => {
+        const entry = document.createElement("article");
+        entry.className = "bill-entry";
+        const summary = document.createElement("div");
+        summary.className = "bill-summary";
+        const total = bill.rate * bill.hours + bill.bhatta;
+        summary.append(
+          createTextElement("p", `${bill.id} · ${bill.customer} · ₹${inr.format(total)}`),
+          createTextElement("p", `${bill.date} · ${bill.machine} HP · ${bill.hours} घंटे · ड्राइवर भत्ता ₹${inr.format(bill.bhatta)}`)
+        );
+
+        const actions = document.createElement("div");
+        actions.className = "bill-actions";
+        const printButton = createTextElement("button", "PDF डाउनलोड करें");
+        printButton.type = "button";
+        printButton.addEventListener("click", () => downloadBillPdf(bill));
+        const deleteButton = createTextElement("button", "हटाएं", "delete-bill");
+        deleteButton.type = "button";
+        deleteButton.addEventListener("click", () => deleteBill(bill.id));
+        actions.append(printButton, deleteButton);
+        entry.append(summary, actions);
+        billList.append(entry);
+      });
+    }
+
+    function wrapCanvasText(context, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(/\s+/);
+      let line = "";
+      words.forEach((word) => {
+        const candidate = line ? `${line} ${word}` : word;
+        if (line && context.measureText(candidate).width > maxWidth) {
+          context.fillText(line, x, y);
+          line = word;
+          y += lineHeight;
+        } else {
+          line = candidate;
+        }
+      });
+      if (line) {
+        context.fillText(line, x, y);
+        y += lineHeight;
+      }
+      return y;
+    }
+
+    function makePdf(jpegBytes, imageWidth, imageHeight) {
+      const encoder = new TextEncoder();
+      const encode = (text) => encoder.encode(text);
+      const chunks = [encode("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n")];
+      let byteLength = chunks[0].length;
+      const offsets = [0];
+      const appendObject = (number, parts) => {
+        offsets[number] = byteLength;
+        for (const part of parts) {
+          chunks.push(part);
+          byteLength += part.length;
+        }
+      };
+
+      appendObject(1, [encode("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")]);
+      appendObject(2, [encode("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n")]);
+      appendObject(3, [encode("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n")]);
+      appendObject(4, [
+        encode(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imageWidth} /Height ${imageHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`),
+        jpegBytes,
+        encode("\nendstream\nendobj\n")
+      ]);
+      const content = encode("q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ\n");
+      appendObject(5, [
+        encode(`5 0 obj\n<< /Length ${content.length} >>\nstream\n`),
+        content,
+        encode("endstream\nendobj\n")
+      ]);
+
+      const xrefOffset = byteLength;
+      let xref = "xref\n0 6\n0000000000 65535 f \n";
+      for (let number = 1; number <= 5; number += 1) {
+        xref += `${String(offsets[number]).padStart(10, "0")} 00000 n \n`;
+      }
+      chunks.push(encode(`${xref}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`));
+      return new Blob(chunks, { type: "application/pdf" });
+    }
+
+    function downloadBillPdf(bill) {
+      try {
+        const scale = 2;
+        const canvas = document.createElement("canvas");
+        canvas.width = 1240;
+        canvas.height = 1754;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("PDF तैयार करने के लिए कैनवास उपलब्ध नहीं है।");
+
+        context.scale(scale, scale);
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, canvas.width / scale, canvas.height / scale);
+        context.fillStyle = "#111";
+        context.textBaseline = "alphabetic";
+        context.font = "bold 30px 'Nirmala UI', 'Mangal', sans-serif";
+        context.textAlign = "center";
+        context.fillText("डोंगरे JCB वर्क", 310, 62);
+        context.font = "18px 'Nirmala UI', 'Mangal', sans-serif";
+        context.fillText("बिल · 9175029110", 310, 94);
+        context.textAlign = "left";
+        context.beginPath();
+        context.moveTo(40, 116);
+        context.lineTo(580, 116);
+        context.strokeStyle = "#222";
+        context.lineWidth = 1;
+        context.stroke();
+
+        let y = 158;
+        context.font = "bold 18px 'Nirmala UI', 'Mangal', sans-serif";
+        y = wrapCanvasText(context, `बिल नंबर: ${bill.id}`, 40, y, 540, 28);
+        context.font = "18px 'Nirmala UI', 'Mangal', sans-serif";
+        const lines = [
+          `ग्राहक: ${bill.customer}`,
+          `मोबाइल: ${bill.phone}`,
+          `काम की तारीख: ${bill.date}`,
+          `काम: ${bill.work}`,
+          `स्थान: ${bill.location}`,
+          `काम के घंटे: ${bill.hours}`
+        ];
+        lines.forEach((line) => {
+          y = wrapCanvasText(context, line, 40, y + 8, 540, 28);
+        });
+
+        y += 14;
+        context.beginPath();
+        context.moveTo(40, y);
+        context.lineTo(580, y);
+        context.stroke();
+        y += 42;
+        context.font = "18px 'Nirmala UI', 'Mangal', sans-serif";
+        y = wrapCanvasText(context, `मशीन किराया: ₹${inr.format(bill.rate * bill.hours)}`, 40, y, 540, 30);
+        y = wrapCanvasText(context, `ड्राइवर भत्ता: ₹${inr.format(bill.bhatta)}`, 40, y + 8, 540, 30);
+        y += 10;
+        context.beginPath();
+        context.moveTo(40, y);
+        context.lineTo(580, y);
+        context.stroke();
+        context.font = "bold 24px 'Nirmala UI', 'Mangal', sans-serif";
+        context.textAlign = "right";
+        context.fillText(`कुल बिल: ₹${inr.format(bill.rate * bill.hours + bill.bhatta)}`, 580, y + 42);
+
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+        const binary = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
+        const jpegBytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+        const pdf = makePdf(jpegBytes, canvas.width, canvas.height);
+        const url = URL.createObjectURL(pdf);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${bill.id}.pdf`;
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showBillStatus(`बिल ${bill.id} का PDF डाउनलोड शुरू हो गया।`);
+      } catch (error) {
+        showBillStatus(`PDF तैयार नहीं हो सका: ${error.message}`, true);
+      }
+    }
+
+    function deleteBill(id) {
+      if (!window.confirm("क्या आप यह बिल हटाना चाहते हैं?")) return;
+      try {
+        const bills = readBills().filter((bill) => bill.id !== id);
+        storeBills(bills);
+        renderBills(bills);
+        showBillStatus("बिल हटा दिया गया।");
+      } catch (error) {
+        showBillStatus(`बिल हटाया नहीं जा सका: ${error.message}`, true);
+      }
+    }
+
     machine.addEventListener("change", updateEstimate);
     hours.addEventListener("input", updateEstimate);
+    billMachine.addEventListener("change", updateBillTotal);
+    billHours.addEventListener("input", updateBillTotal);
+    billRate.addEventListener("input", updateBillTotal);
+    bhattaInput.addEventListener("input", updateBillTotal);
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -332,9 +669,59 @@
         data.get("notes") ? `अतिरिक्त जानकारी: ${data.get("notes")}` : ""
       ].filter(Boolean).join("\n");
 
-      window.open(`https://wa.me/919175029110?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
+      window.open(`https://wa.me/917796689377?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
     });
 
+    billForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!billForm.reportValidity()) return;
+
+      const data = new FormData(billForm);
+      const rate = Number(data.get("rate"));
+      const hoursValue = Number(data.get("hours"));
+      const bhatta = Number(data.get("bhatta"));
+      const total = rate * hoursValue + bhatta;
+      if (!Number.isFinite(rate) || rate <= 0 || !Number.isFinite(hoursValue) || hoursValue < 1 ||
+          !Number.isFinite(bhatta) || bhatta < 0 || !Number.isFinite(total)) {
+        showBillStatus("मशीन दर, काम के घंटे और ड्राइवर भत्ता सही भरें।", true);
+        return;
+      }
+
+      const bill = {
+        id: `JCB-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+        customer: String(data.get("customer")).trim(),
+        phone: String(data.get("phone")).trim(),
+        machine: Number(data.get("machine")),
+        rate,
+        hours: hoursValue,
+        date: String(data.get("date")),
+        work: String(data.get("work")),
+        location: String(data.get("location")).trim(),
+        bhatta
+      };
+
+      try {
+        const bills = [bill, ...readBills()];
+        storeBills(bills);
+        renderBills(bills);
+        showBillStatus(`बिल ${bill.id} सेव हो गया।`);
+        billForm.reset();
+        billDate.value = dateInput.min;
+        updateBillTotal();
+      } catch (error) {
+        showBillStatus(`बिल सेव नहीं हो सका: ${error.message}`, true);
+      }
+    });
+
+    try {
+      renderBills(readBills());
+    } catch (error) {
+      saveBillButton.disabled = true;
+      showBillStatus(`बिल बुक नहीं खुल सकी: ${error.message}`, true);
+    }
+
+    billDate.value = dateInput.min;
+    updateBillTotal();
     updateEstimate();
   </script>
 </body>
