@@ -207,6 +207,17 @@
     .bill-summary { min-width: 0; }
     .bill-summary p + p { color: var(--muted); font-size: .9rem; }
     .bill-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .bill-payment {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .2rem;
+      text-align: center;
+      font-size: .85rem;
+    }
+    .bill-payment img { width: 140px; height: 140px; image-rendering: pixelated; }
+    .bill-payment .bill-upi-id { color: var(--muted); }
+    .bill-payment a { color: var(--green); font-weight: 800; }
     .bill-actions button {
       min-height: 40px;
       padding: .4rem .8rem;
@@ -216,6 +227,50 @@
     .bill-actions .delete-bill:hover { background: #6e1d1d; }
     .bill-status { min-height: 1.5em; margin: .75rem 0 0; color: var(--muted); }
     .bill-status[role="alert"] { color: #a32121; }
+    .payment {
+      margin-top: 2rem;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: clamp(1rem, 4vw, 2rem);
+      box-shadow: 0 8px 26px #2221110c;
+      text-align: center;
+    }
+    .payment h2 { margin: 0 0 .25rem; font-size: 1.5rem; }
+    .payment p { color: var(--muted); margin: .35rem 0; }
+    .payment-card {
+      width: min(100%, 380px);
+      margin: 1.25rem auto 0;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      padding: 1rem;
+    }
+    .payment-card img {
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+    }
+    .upi-id {
+      display: inline-block;
+      margin-top: .75rem;
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .upi-pay-link {
+      display: inline-flex;
+      margin-top: .8rem;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      background: var(--green);
+      color: #fff;
+      padding: .65rem 1rem;
+      text-decoration: none;
+      font-weight: 800;
+    }
     @media (max-width: 640px) {
       .rates { grid-template-columns: 1fr; gap: .7rem; }
       .rate-card { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
@@ -224,6 +279,7 @@
       .field.full, .estimate, .estimate-note, button { grid-column: 1; }
       .header-call { font-size: .9rem; }
       .bill-entry { align-items: flex-start; flex-direction: column; }
+      .bill-payment { align-self: center; }
     }
   </style>
 </head>
@@ -319,7 +375,7 @@
 
     <section class="billbook" aria-labelledby="billbook-title">
       <h2 id="billbook-title">बिल बुक</h2>
-      <p>बिल इस ब्राउज़र में सेव होंगे। मशीन दर और ड्राइवर भत्ता हर बिल के लिए भरें; डाउनलोड किए PDF में HP और प्रति घंटा दर नहीं दिखेगी।</p>
+      <p>बिल इस ब्राउज़र में सेव होंगे। हर बिल के साथ उसकी कुल राशि का भुगतान QR दिखेगा और PDF में भी शामिल होगा।</p>
       <form id="bill-form">
         <div class="form-grid">
           <div class="field">
@@ -381,12 +437,24 @@
       <p id="bill-status" class="bill-status" aria-live="polite"></p>
       <div id="bill-list" class="bill-list" aria-label="सेव किए गए बिल"></div>
     </section>
+
+    <section class="payment" aria-labelledby="payment-title">
+      <h2 id="payment-title">भुगतान करें</h2>
+      <p>किसी भी UPI ऐप से QR स्कैन करके भुगतान करें।</p>
+      <div class="payment-card">
+        <img src="payment-qr.jpeg" alt="Akshay Dongre का UPI QR कोड">
+        <span class="upi-id">UPI ID: akkydongre-1@okaxis</span>
+        <br>
+        <a class="upi-pay-link" href="upi://pay?pa=akkydongre-1@okaxis&amp;pn=Akshay%20Dongre&amp;cu=INR">UPI ऐप से भुगतान करें</a>
+      </div>
+    </section>
   </main>
 
   <footer>
     सहायता के लिए <a href="tel:9175029110">प्रशांत डोंगरे को कॉल करें: 9175029110</a>
   </footer>
 
+  <script src="qrcode.js"></script>
   <script>
     const form = document.getElementById("booking-form");
     const machine = document.getElementById("machine");
@@ -452,6 +520,37 @@
       localStorage.setItem(billStorageKey, JSON.stringify(bills));
     }
 
+    function billPaymentUri(bill) {
+      const total = bill.rate * bill.hours + bill.bhatta;
+      if (!Number.isFinite(total) || total <= 0) {
+        throw new Error("बिल की कुल राशि से भुगतान QR नहीं बनाया जा सकता।");
+      }
+      const params = new URLSearchParams({
+        pa: "akkydongre-1@okaxis",
+        pn: "Akshay Dongre",
+        am: total.toFixed(2),
+        cu: "INR",
+        tn: bill.id
+      });
+      return `upi://pay?${params}`;
+    }
+
+    function billPaymentQr(bill) {
+      const code = qrcode(0, "M");
+      code.addData(billPaymentUri(bill));
+      code.make();
+      return code.createDataURL(5, 4);
+    }
+
+    function loadImage(source) {
+      return new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error("भुगतान QR इमेज लोड नहीं हो सकी।"));
+        image.src = source;
+      });
+    }
+
     function createTextElement(tag, text, className = "") {
       const element = document.createElement(tag);
       element.textContent = text;
@@ -477,6 +576,16 @@
           createTextElement("p", `${bill.date} · ${bill.machine} HP · ${bill.hours} घंटे · ड्राइवर भत्ता ₹${inr.format(bill.bhatta)}`)
         );
 
+        const payment = document.createElement("div");
+        payment.className = "bill-payment";
+        const qrImage = document.createElement("img");
+        qrImage.src = billPaymentQr(bill);
+        qrImage.alt = `₹${inr.format(total)} भुगतान के लिए UPI QR`;
+        const upiId = createTextElement("span", "UPI ID: akkydongre-1@okaxis", "bill-upi-id");
+        const payLink = createTextElement("a", "UPI ऐप खोलें");
+        payLink.href = billPaymentUri(bill);
+        payment.append(qrImage, upiId, payLink);
+
         const actions = document.createElement("div");
         actions.className = "bill-actions";
         const printButton = createTextElement("button", "PDF डाउनलोड करें");
@@ -486,7 +595,7 @@
         deleteButton.type = "button";
         deleteButton.addEventListener("click", () => deleteBill(bill.id));
         actions.append(printButton, deleteButton);
-        entry.append(summary, actions);
+        entry.append(summary, payment, actions);
         billList.append(entry);
       });
     }
@@ -549,7 +658,7 @@
       return new Blob(chunks, { type: "application/pdf" });
     }
 
-    function downloadBillPdf(bill) {
+    async function downloadBillPdf(bill) {
       try {
         const scale = 2;
         const canvas = document.createElement("canvas");
@@ -609,6 +718,14 @@
         context.font = "bold 24px 'Nirmala UI', 'Mangal', sans-serif";
         context.textAlign = "right";
         context.fillText(`कुल बिल: ₹${inr.format(bill.rate * bill.hours + bill.bhatta)}`, 580, y + 42);
+
+        const paymentQr = await loadImage(billPaymentQr(bill));
+        context.textAlign = "center";
+        context.font = "bold 16px 'Nirmala UI', 'Mangal', sans-serif";
+        context.fillText("स्कैन करके भुगतान करें", 500, 675);
+        context.drawImage(paymentQr, 440, 685, 120, 120);
+        context.font = "13px 'Nirmala UI', 'Mangal', sans-serif";
+        context.fillText("UPI ID: akkydongre-1@okaxis", 500, 825);
 
         const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
         const binary = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
