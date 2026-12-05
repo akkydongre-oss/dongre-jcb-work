@@ -588,13 +588,16 @@
 
         const actions = document.createElement("div");
         actions.className = "bill-actions";
+        const jpgButton = createTextElement("button", "JPG डाउनलोड करें");
+        jpgButton.type = "button";
+        jpgButton.addEventListener("click", () => downloadBillJpg(bill));
         const printButton = createTextElement("button", "PDF डाउनलोड करें");
         printButton.type = "button";
         printButton.addEventListener("click", () => downloadBillPdf(bill));
         const deleteButton = createTextElement("button", "हटाएं", "delete-bill");
         deleteButton.type = "button";
         deleteButton.addEventListener("click", () => deleteBill(bill.id));
-        actions.append(printButton, deleteButton);
+        actions.append(jpgButton, printButton, deleteButton);
         entry.append(summary, payment, actions);
         billList.append(entry);
       });
@@ -658,75 +661,130 @@
       return new Blob(chunks, { type: "application/pdf" });
     }
 
+    async function createBillCanvas(bill) {
+      const scale = 2;
+      const canvas = document.createElement("canvas");
+      canvas.width = 1240;
+      canvas.height = 1754;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("बिल इमेज तैयार करने के लिए कैनवास उपलब्ध नहीं है।");
+
+      context.scale(scale, scale);
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width / scale, canvas.height / scale);
+      context.fillStyle = "#111";
+      context.textBaseline = "alphabetic";
+      context.font = "bold 30px 'Nirmala UI', 'Mangal', sans-serif";
+      context.textAlign = "center";
+      context.fillText("डोंगरे JCB वर्क", 310, 62);
+      context.font = "18px 'Nirmala UI', 'Mangal', sans-serif";
+      context.fillText("बिल · 9175029110", 310, 94);
+      context.textAlign = "left";
+      context.beginPath();
+      context.moveTo(40, 116);
+      context.lineTo(580, 116);
+      context.strokeStyle = "#222";
+      context.lineWidth = 1;
+      context.stroke();
+
+      let y = 158;
+      context.font = "bold 18px 'Nirmala UI', 'Mangal', sans-serif";
+      y = wrapCanvasText(context, `बिल नंबर: ${bill.id}`, 40, y, 540, 28);
+      context.font = "18px 'Nirmala UI', 'Mangal', sans-serif";
+      const lines = [
+        `ग्राहक: ${bill.customer}`,
+        `मोबाइल: ${bill.phone}`,
+        `काम की तारीख: ${bill.date}`,
+        `काम: ${bill.work}`,
+        `स्थान: ${bill.location}`,
+        `काम के घंटे: ${bill.hours}`
+      ];
+      lines.forEach((line) => {
+        y = wrapCanvasText(context, line, 40, y + 8, 540, 28);
+      });
+
+      y += 14;
+      context.beginPath();
+      context.moveTo(40, y);
+      context.lineTo(580, y);
+      context.stroke();
+      y += 42;
+      context.font = "18px 'Nirmala UI', 'Mangal', sans-serif";
+      y = wrapCanvasText(context, `मशीन किराया: ₹${inr.format(bill.rate * bill.hours)}`, 40, y, 540, 30);
+      y = wrapCanvasText(context, `ड्राइवर भत्ता: ₹${inr.format(bill.bhatta)}`, 40, y + 8, 540, 30);
+      y += 10;
+      context.beginPath();
+      context.moveTo(40, y);
+      context.lineTo(580, y);
+      context.stroke();
+      context.font = "bold 24px 'Nirmala UI', 'Mangal', sans-serif";
+      context.textAlign = "right";
+      context.fillText(`कुल बिल: ₹${inr.format(bill.rate * bill.hours + bill.bhatta)}`, 580, y + 42);
+
+      const paymentQr = await loadImage(billPaymentQr(bill));
+      context.textAlign = "center";
+      context.font = "bold 16px 'Nirmala UI', 'Mangal', sans-serif";
+      context.fillText("स्कैन करके भुगतान करें", 500, 675);
+      context.drawImage(paymentQr, 425, 685, 150, 150);
+      context.font = "13px 'Nirmala UI', 'Mangal', sans-serif";
+      context.fillText("UPI ID: akkydongre-1@okaxis", 500, 850);
+      return canvas;
+    }
+
+    async function createBillJpg(bill) {
+      const canvas = await createBillCanvas(bill);
+      return new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error("बिल JPG तैयार नहीं हो सकी।"));
+        }, "image/jpeg", 0.92);
+      });
+    }
+
+    async function shareBillImage(bill) {
+      try {
+        const imageBlob = await createBillJpg(bill);
+        const imageFile = new File([imageBlob], `${bill.id}.jpg`, { type: "image/jpeg" });
+        if (typeof navigator.share !== "function" || typeof navigator.canShare !== "function" ||
+            !navigator.canShare({ files: [imageFile] })) {
+          throw new Error("इस ब्राउज़र में JPG शेयरिंग उपलब्ध नहीं है।");
+        }
+        await navigator.share({
+          files: [imageFile],
+          title: `बिल ${bill.id}`,
+          text: `नमस्ते ${bill.customer}, आपका JCB बिल संलग्न है।`
+        });
+        showBillStatus(`बिल ${bill.id} सेव हो गया और शेयर शीट खुल गई। WhatsApp चुनकर भेजें।`);
+      } catch (error) {
+        if (error.name === "AbortError") {
+          showBillStatus(`बिल ${bill.id} सेव हो गया। शेयर रद्द कर दिया गया।`);
+          return;
+        }
+        showBillStatus(`बिल ${bill.id} सेव हो गया, लेकिन JPG शेयर नहीं हो सकी: ${error.message}`, true);
+      }
+    }
+
+    async function downloadBillJpg(bill) {
+      try {
+        const imageBlob = await createBillJpg(bill);
+        const url = URL.createObjectURL(imageBlob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${bill.id}.jpg`;
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showBillStatus(`बिल ${bill.id} का JPG डाउनलोड शुरू हो गया। QR स्कैन करके भुगतान करें।`);
+      } catch (error) {
+        showBillStatus(`JPG तैयार नहीं हो सका: ${error.message}`, true);
+      }
+    }
+
     async function downloadBillPdf(bill) {
       try {
-        const scale = 2;
-        const canvas = document.createElement("canvas");
-        canvas.width = 1240;
-        canvas.height = 1754;
-        const context = canvas.getContext("2d");
-        if (!context) throw new Error("PDF तैयार करने के लिए कैनवास उपलब्ध नहीं है।");
-
-        context.scale(scale, scale);
-        context.fillStyle = "#fff";
-        context.fillRect(0, 0, canvas.width / scale, canvas.height / scale);
-        context.fillStyle = "#111";
-        context.textBaseline = "alphabetic";
-        context.font = "bold 30px 'Nirmala UI', 'Mangal', sans-serif";
-        context.textAlign = "center";
-        context.fillText("डोंगरे JCB वर्क", 310, 62);
-        context.font = "18px 'Nirmala UI', 'Mangal', sans-serif";
-        context.fillText("बिल · 9175029110", 310, 94);
-        context.textAlign = "left";
-        context.beginPath();
-        context.moveTo(40, 116);
-        context.lineTo(580, 116);
-        context.strokeStyle = "#222";
-        context.lineWidth = 1;
-        context.stroke();
-
-        let y = 158;
-        context.font = "bold 18px 'Nirmala UI', 'Mangal', sans-serif";
-        y = wrapCanvasText(context, `बिल नंबर: ${bill.id}`, 40, y, 540, 28);
-        context.font = "18px 'Nirmala UI', 'Mangal', sans-serif";
-        const lines = [
-          `ग्राहक: ${bill.customer}`,
-          `मोबाइल: ${bill.phone}`,
-          `काम की तारीख: ${bill.date}`,
-          `काम: ${bill.work}`,
-          `स्थान: ${bill.location}`,
-          `काम के घंटे: ${bill.hours}`
-        ];
-        lines.forEach((line) => {
-          y = wrapCanvasText(context, line, 40, y + 8, 540, 28);
-        });
-
-        y += 14;
-        context.beginPath();
-        context.moveTo(40, y);
-        context.lineTo(580, y);
-        context.stroke();
-        y += 42;
-        context.font = "18px 'Nirmala UI', 'Mangal', sans-serif";
-        y = wrapCanvasText(context, `मशीन किराया: ₹${inr.format(bill.rate * bill.hours)}`, 40, y, 540, 30);
-        y = wrapCanvasText(context, `ड्राइवर भत्ता: ₹${inr.format(bill.bhatta)}`, 40, y + 8, 540, 30);
-        y += 10;
-        context.beginPath();
-        context.moveTo(40, y);
-        context.lineTo(580, y);
-        context.stroke();
-        context.font = "bold 24px 'Nirmala UI', 'Mangal', sans-serif";
-        context.textAlign = "right";
-        context.fillText(`कुल बिल: ₹${inr.format(bill.rate * bill.hours + bill.bhatta)}`, 580, y + 42);
-
-        const paymentQr = await loadImage(billPaymentQr(bill));
-        context.textAlign = "center";
-        context.font = "bold 16px 'Nirmala UI', 'Mangal', sans-serif";
-        context.fillText("स्कैन करके भुगतान करें", 500, 675);
-        context.drawImage(paymentQr, 440, 685, 120, 120);
-        context.font = "13px 'Nirmala UI', 'Mangal', sans-serif";
-        context.fillText("UPI ID: akkydongre-1@okaxis", 500, 825);
-
+        const canvas = await createBillCanvas(bill);
         const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
         const binary = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
         const jpegBytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
@@ -821,10 +879,10 @@
         const bills = [bill, ...readBills()];
         storeBills(bills);
         renderBills(bills);
-        showBillStatus(`बिल ${bill.id} सेव हो गया।`);
         billForm.reset();
         billDate.value = dateInput.min;
         updateBillTotal();
+        shareBillImage(bill);
       } catch (error) {
         showBillStatus(`बिल सेव नहीं हो सका: ${error.message}`, true);
       }
