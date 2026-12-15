@@ -258,12 +258,27 @@
     button:focus-visible, a:focus-visible { outline: 3px solid #145c35; outline-offset: 3px; }
 
     footer {
-      padding-block: 0 2rem;
+      padding-block: 1.5rem 2rem;
       color: var(--muted);
       text-align: center;
     }
 
     footer a { font-weight: 750; }
+    .contact-title { margin: 0 0 .75rem; color: var(--ink); font-size: 1.15rem; font-weight: 850; }
+    .contact-list { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
+    .contact-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: .4rem .75rem;
+      padding: .75rem 1rem;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--paper);
+    }
+    .contact-item strong { color: var(--ink); }
+    .contact-item a { text-decoration: none; }
 
     .billbook {
       margin-top: 3rem;
@@ -536,7 +551,18 @@
   </main>
 
   <footer>
-    सहायता के लिए <a href="tel:9175029110">प्रशांत डोंगरे को कॉल करें: 9175029110</a>
+    <p class="contact-title">संपर्क करें</p>
+    <div class="contact-list">
+      <div class="contact-item">
+        <strong>प्रशांत डोंगरे</strong>
+        <a href="tel:9175029110">📞 9175029110</a>
+      </div>
+      <div class="contact-item">
+        <strong>अक्षय डोंगरे</strong>
+        <a href="tel:917796689377">📞 917796689377</a>
+        <a href="https://wa.me/917796689377" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+      </div>
+    </div>
   </footer>
 
   <script src="qrcode.js"></script>
