@@ -79,6 +79,13 @@
       font-weight: 800;
     }
 
+    .section-nav a:not(.header-call) {
+      padding: .45rem .7rem;
+      border-radius: 7px;
+      background: var(--ink);
+      color: #fff;
+    }
+
     main { padding-block: 2rem 3rem; }
 
     .hero {
@@ -380,7 +387,9 @@
       .form-grid { grid-template-columns: 1fr; }
       .field.full, .estimate, .estimate-note, button { grid-column: 1; }
       .header-call { font-size: .9rem; }
-      .section-nav { display: none; }
+      .header-inner { flex-wrap: wrap; padding-block: .6rem; }
+      .section-nav { width: 100%; justify-content: space-between; }
+      .section-nav a { font-size: .88rem; }
       .bill-entry { align-items: flex-start; flex-direction: column; }
       .bill-payment { align-self: center; }
     }
@@ -393,7 +402,7 @@
       <a class="brand" href="https://akkydongre-oss.github.io/dongre-jcb-work/">डोंगरे JCB वर्क</a>
       <nav class="section-nav" aria-label="मुख्य सेक्शन">
         <a href="#booking-title">बुकिंग</a>
-        <a href="#billbook-title">बिल बुक</a>
+        <a href="billbook.html">बिल बुक</a>
         <a class="header-call" href="tel:9175029110">📞 9175029110</a>
       </nav>
     </div>
@@ -512,78 +521,6 @@
           <button type="submit">WhatsApp पर बुकिंग अनुरोध भेजें</button>
         </div>
       </form>
-    </section>
-
-    <section class="billbook" aria-labelledby="billbook-title">
-      <div class="section-heading">
-        <div>
-          <div class="eyebrow">बिल और भुगतान</div>
-          <h2 id="billbook-title">बिल बुक</h2>
-        </div>
-        <span class="section-tag">सेव किए गए बिल</span>
-      </div>
-      <p>बिल इस ब्राउज़र में सेव होंगे। हर बिल के साथ उसकी कुल राशि का भुगतान QR दिखेगा और PDF में भी शामिल होगा।</p>
-      <form id="bill-form">
-        <div class="form-grid">
-          <div class="field">
-            <label for="bill-customer">ग्राहक का नाम</label>
-            <input id="bill-customer" name="customer" required>
-          </div>
-          <div class="field">
-            <label for="bill-phone">मोबाइल नंबर</label>
-            <input id="bill-phone" name="phone" type="tel" autocomplete="tel" required>
-          </div>
-          <div class="field">
-            <label for="bill-machine">JCB मशीन</label>
-            <select id="bill-machine" name="machine" required>
-              <option value="49">49 HP</option>
-              <option value="74">74 HP</option>
-              <option value="76">76 HP</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="bill-hours">काम के घंटे</label>
-            <input id="bill-hours" name="hours" type="number" min="0.1" step="0.1" value="1" required>
-            <small>डेसिमल में भरें — 6 मिनट = 0.1 घंटा</small>
-          </div>
-          <div class="field">
-            <label for="bill-rate">मशीन दर (₹ / घंटा)</label>
-            <input id="bill-rate" name="rate" type="number" min="0.01" step="0.01" required>
-          </div>
-          <div class="field">
-            <label for="bill-date">काम की तारीख</label>
-            <input id="bill-date" name="date" type="date" required>
-          </div>
-          <div class="field">
-            <label for="bill-work">काम का प्रकार</label>
-            <select id="bill-work" name="work" required>
-              <option value="">काम चुनें</option>
-              <option>ज़मीन, मिट्टी खोदकाम</option>
-              <option>जमीन समतल करना</option>
-              <option>नाली / ट्रेंच खोदकाम</option>
-              <option>नींव का काम</option>
-              <option>सड़क निर्माण</option>
-              <option>अन्य</option>
-            </select>
-          </div>
-          <div class="field full">
-            <label for="bill-location">काम का स्थान / पता</label>
-            <input id="bill-location" name="location" required>
-          </div>
-          <div class="field">
-            <label for="driver-bhatta">ड्राइवर भत्ता (₹)</label>
-            <input id="driver-bhatta" name="bhatta" type="number" min="0" step="0.01" value="0" required>
-          </div>
-          <div class="estimate" aria-live="polite">
-            <span>कुल बिल (मशीन किराया + ड्राइवर भत्ता)</span>
-            <strong id="bill-total">₹900</strong>
-          </div>
-          <div class="estimate-note">मशीन किराया प्रति घंटे की दर × काम के घंटे से अपने-आप जुड़ जाएगा।</div>
-          <button type="submit" id="save-bill">बिल सेव करें</button>
-        </div>
-      </form>
-      <p id="bill-status" class="bill-status" aria-live="polite"></p>
-      <div id="bill-list" class="bill-list" aria-label="सेव किए गए बिल"></div>
     </section>
 
     <section class="payment" aria-labelledby="payment-title">
