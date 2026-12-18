@@ -389,7 +389,7 @@
         </div>
         <span class="section-tag">सेव किए गए बिल</span>
       </div>
-      <p>बिल इस ब्राउज़र में सेव होंगे। एक ग्राहक के बिल तारीख के अनुसार समूहित होंगे और दिन व ग्राहक का कुल दिखेगा। पिछली तारीख चुनने के लिए तारीख के पास दिए बटन इस्तेमाल करें। हर बिल के साथ भुगतान QR भी दिखेगा।</p>
+      <p>बिल इस ब्राउज़र में सेव होंगे और ग्राहक व तारीख के अनुसार समूहित होंगे। पिछली या अगली तारीख चुनने के लिए तारीख के पास दिए बटन इस्तेमाल करें। मजदूरी और डीज़ल मशीन किराये से घटेंगे; देय राशि होने पर भुगतान QR दिखेगा।</p>
       <form id="bill-form">
         <div class="form-grid">
           <div class="field">
@@ -454,10 +454,10 @@
             <input id="diesel-amount" name="diesel" type="number" min="0" step="0.01" value="0" required>
           </div>
           <div class="estimate" aria-live="polite">
-            <span>कुल बिल (मशीन किराया + ड्राइवर भत्ता + मजदूरी + डीज़ल)</span>
+            <span>नेट कुल (मशीन किराया + भत्ता − मजदूरी − डीज़ल)</span>
             <strong id="bill-total">₹900</strong>
           </div>
-          <div class="estimate-note">मशीन किराया प्रति घंटे की दर × काम के घंटे से अपने-आप जुड़ जाएगा।</div>
+          <div class="estimate-note">ड्राइवर की मजदूरी और डीज़ल मशीन किराये में से घटेंगे।</div>
           <button type="submit" id="save-bill">बिल सेव करें</button>
         </div>
       </form>
@@ -526,7 +526,7 @@
       const bhatta = Math.max(0, Number(bhattaInput.value) || 0);
       const wages = Math.max(0, Number(wagesInput.value) || 0);
       const diesel = Math.max(0, Number(dieselInput.value) || 0);
-      billTotal.textContent = `₹${inr.format(rate * duration + bhatta + wages + diesel)}`;
+      billTotal.textContent = `₹${inr.format(rate * duration + bhatta - wages - diesel)}`;
     }
 
     function showBillStatus(message, isError = false) {
@@ -600,7 +600,7 @@
     }
 
     function billAmount(bill) {
-      return bill.rate * bill.hours + bill.bhatta + (bill.wages || 0) + (bill.diesel || 0);
+      return bill.rate * bill.hours + bill.bhatta - (bill.wages || 0) - (bill.diesel || 0);
     }
 
     function formatBillDate(date) {
@@ -621,18 +621,25 @@
       const total = billAmount(bill);
       summary.append(
         createTextElement("p", `${bill.id} · ${bill.customer} · ₹${inr.format(total)}`),
-        createTextElement("p", `${bill.machine} HP · ${bill.hours} घंटे · ड्राइवर भत्ता ₹${inr.format(bill.bhatta)} · मजदूरी ₹${inr.format(bill.wages || 0)} · डीज़ल ₹${inr.format(bill.diesel || 0)}`)
+        createTextElement("p", `${bill.machine} HP · ${bill.hours} घंटे · ड्राइवर भत्ता +₹${inr.format(bill.bhatta)} · मजदूरी −₹${inr.format(bill.wages || 0)} · डीज़ल −₹${inr.format(bill.diesel || 0)}`)
       );
 
       const payment = document.createElement("div");
       payment.className = "bill-payment";
-      const qrImage = document.createElement("img");
-      qrImage.src = billPaymentQr(bill);
-      qrImage.alt = `₹${inr.format(total)} भुगतान के लिए UPI QR`;
-      const upiId = createTextElement("span", "UPI ID: akkydongre-1@okaxis", "bill-upi-id");
-      const payLink = createTextElement("a", "UPI ऐप खोलें");
-      payLink.href = billPaymentUri(bill);
-      payment.append(qrImage, upiId, payLink);
+      if (total > 0) {
+        const qrImage = document.createElement("img");
+        qrImage.src = billPaymentQr(bill);
+        qrImage.alt = `₹${inr.format(total)} भुगतान के लिए UPI QR`;
+        const upiId = createTextElement("span", "UPI ID: akkydongre-1@okaxis", "bill-upi-id");
+        const payLink = createTextElement("a", "UPI ऐप खोलें");
+        payLink.href = billPaymentUri(bill);
+        payment.append(qrImage, upiId, payLink);
+      } else {
+        payment.append(createTextElement(
+          "span",
+          total === 0 ? "कटौती के बाद भुगतान बाकी नहीं" : "कटौती मशीन किराये से अधिक है; भुगतान QR उपलब्ध नहीं"
+        ));
+      }
 
       const actions = document.createElement("div");
       actions.className = "bill-actions";
@@ -829,8 +836,8 @@
       context.font = "18px 'Nirmala UI', 'Mangal', sans-serif";
       y = wrapCanvasText(context, `मशीन किराया: ₹${inr.format(bill.rate * bill.hours)}`, 40, y, 540, 30);
       y = wrapCanvasText(context, `ड्राइवर भत्ता: ₹${inr.format(bill.bhatta)}`, 40, y + 8, 540, 30);
-      y = wrapCanvasText(context, `ड्राइवर की मजदूरी: ₹${inr.format(bill.wages || 0)}`, 40, y + 8, 540, 30);
-      y = wrapCanvasText(context, `डीज़ल राशि: ₹${inr.format(bill.diesel || 0)}`, 40, y + 8, 540, 30);
+      y = wrapCanvasText(context, `ड्राइवर की मजदूरी घटाएं: −₹${inr.format(bill.wages || 0)}`, 40, y + 8, 540, 30);
+      y = wrapCanvasText(context, `डीज़ल घटाएं: −₹${inr.format(bill.diesel || 0)}`, 40, y + 8, 540, 30);
       y += 10;
       context.beginPath();
       context.moveTo(40, y);
@@ -838,15 +845,22 @@
       context.stroke();
       context.font = "bold 24px 'Nirmala UI', 'Mangal', sans-serif";
       context.textAlign = "right";
-      context.fillText(`कुल बिल: ₹${inr.format(billAmount(bill))}`, 580, y + 42);
+      context.fillText(`नेट कुल: ₹${inr.format(billAmount(bill))}`, 580, y + 42);
 
-      const paymentQr = await loadImage(billPaymentQr(bill));
       context.textAlign = "center";
       context.font = "bold 16px 'Nirmala UI', 'Mangal', sans-serif";
-      context.fillText("स्कैन करके भुगतान करें", 500, 675);
-      context.drawImage(paymentQr, 425, 685, 150, 150);
-      context.font = "13px 'Nirmala UI', 'Mangal', sans-serif";
-      context.fillText("UPI ID: akkydongre-1@okaxis", 500, 850);
+      if (billAmount(bill) > 0) {
+        const paymentQr = await loadImage(billPaymentQr(bill));
+        context.fillText("स्कैन करके भुगतान करें", 500, 675);
+        context.drawImage(paymentQr, 425, 685, 150, 150);
+        context.font = "13px 'Nirmala UI', 'Mangal', sans-serif";
+        context.fillText("UPI ID: akkydongre-1@okaxis", 500, 850);
+      } else {
+        const status = billAmount(bill) === 0
+          ? "कटौती के बाद भुगतान बाकी नहीं"
+          : `खर्च आय से ₹${inr.format(Math.abs(billAmount(bill)))} अधिक`;
+        context.fillText(status, 500, 735);
+      }
       return canvas;
     }
 
@@ -981,7 +995,7 @@
       const bhatta = Number(data.get("bhatta"));
       const wages = Number(data.get("wages"));
       const diesel = Number(data.get("diesel"));
-      const total = rate * hoursValue + bhatta + wages + diesel;
+      const total = rate * hoursValue + bhatta - wages - diesel;
       if (!Number.isFinite(rate) || rate <= 0 || !Number.isFinite(hoursValue) || hoursValue < 0.1 ||
           !Number.isFinite(bhatta) || bhatta < 0 || !Number.isFinite(wages) || wages < 0 ||
           !Number.isFinite(diesel) || diesel < 0 || !Number.isFinite(total)) {
