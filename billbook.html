@@ -248,6 +248,35 @@
     }
     .billbook > p { color: var(--muted); margin: 0 0 1.25rem; }
     .bill-list { display: grid; gap: .75rem; margin-top: 1.5rem; }
+    .bill-customer-group {
+      display: grid;
+      gap: .75rem;
+      padding: 1rem;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fbfbf8;
+    }
+    .bill-customer-heading, .bill-day-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: .75rem;
+    }
+    .bill-customer-heading h3, .bill-day-heading h4 { margin: 0; }
+    .bill-customer-heading span, .bill-day-heading span { font-weight: 800; }
+    .bill-day-group { display: grid; gap: .6rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+    .bill-day-heading { color: #145c35; }
+    .bill-grand-total { margin: 1.5rem 0 0; font-size: 1.1rem; font-weight: 850; }
+    .bill-date-control { display: flex; align-items: stretch; gap: .4rem; }
+    .bill-date-control input { min-width: 0; }
+    .bill-date-control button {
+      flex: 0 0 auto;
+      min-height: 48px;
+      padding: .4rem .65rem;
+      background: var(--ink);
+      font-size: .9rem;
+    }
+    .bill-date-control button:hover { background: #444; }
     .bill-entry {
       display: flex;
       align-items: center;
@@ -337,6 +366,8 @@
       .section-nav a { font-size: .88rem; }
       .bill-entry { align-items: flex-start; flex-direction: column; }
       .bill-payment { align-self: center; }
+      .bill-customer-heading, .bill-day-heading { align-items: flex-start; flex-direction: column; }
+      .bill-date-control button { padding-inline: .45rem; }
     }
   </style>
 </head>
@@ -358,7 +389,7 @@
         </div>
         <span class="section-tag">सेव किए गए बिल</span>
       </div>
-      <p>बिल इस ब्राउज़र में सेव होंगे। हर बिल के साथ उसकी कुल राशि का भुगतान QR दिखेगा और PDF में भी शामिल होगा।</p>
+      <p>बिल इस ब्राउज़र में सेव होंगे। एक ग्राहक के बिल तारीख के अनुसार समूहित होंगे और दिन व ग्राहक का कुल दिखेगा। पिछली तारीख चुनने के लिए तारीख के पास दिए बटन इस्तेमाल करें। हर बिल के साथ भुगतान QR भी दिखेगा।</p>
       <form id="bill-form">
         <div class="form-grid">
           <div class="field">
@@ -388,7 +419,11 @@
           </div>
           <div class="field">
             <label for="bill-date">काम की तारीख</label>
-            <input id="bill-date" name="date" type="date" required>
+            <div class="bill-date-control">
+              <button type="button" id="bill-date-previous" aria-label="पिछला दिन">‹ पिछला</button>
+              <input id="bill-date" name="date" type="date" required>
+              <button type="button" id="bill-date-next" aria-label="अगला दिन">अगला ›</button>
+            </div>
           </div>
           <div class="field">
             <label for="bill-work">काम का प्रकार</label>
@@ -410,8 +445,12 @@
             <label for="driver-bhatta">ड्राइवर भत्ता (₹)</label>
             <input id="driver-bhatta" name="bhatta" type="number" min="0" step="0.01" value="0" required>
           </div>
+          <div class="field">
+            <label for="diesel-amount">डीज़ल राशि (₹)</label>
+            <input id="diesel-amount" name="diesel" type="number" min="0" step="0.01" value="0" required>
+          </div>
           <div class="estimate" aria-live="polite">
-            <span>कुल बिल (मशीन किराया + ड्राइवर भत्ता)</span>
+            <span>कुल बिल (मशीन किराया + ड्राइवर भत्ता + डीज़ल)</span>
             <strong id="bill-total">₹900</strong>
           </div>
           <div class="estimate-note">मशीन किराया प्रति घंटे की दर × काम के घंटे से अपने-आप जुड़ जाएगा।</div>
@@ -419,6 +458,7 @@
         </div>
       </form>
       <p id="bill-status" class="bill-status" aria-live="polite"></p>
+      <p id="bill-grand-total" class="bill-grand-total" aria-live="polite"></p>
       <div id="bill-list" class="bill-list" aria-label="सेव किए गए बिल"></div>
     </section>
 
@@ -451,9 +491,13 @@
     const billHours = document.getElementById("bill-hours");
     const billRate = document.getElementById("bill-rate");
     const bhattaInput = document.getElementById("driver-bhatta");
+    const dieselInput = document.getElementById("diesel-amount");
     const billTotal = document.getElementById("bill-total");
     const billDate = document.getElementById("bill-date");
+    const previousBillDate = document.getElementById("bill-date-previous");
+    const nextBillDate = document.getElementById("bill-date-next");
     const billList = document.getElementById("bill-list");
+    const billGrandTotal = document.getElementById("bill-grand-total");
     const billStatus = document.getElementById("bill-status");
     const saveBillButton = document.getElementById("save-bill");
     const billStorageKey = "dongre-jcb-billbook-v1";
@@ -464,8 +508,6 @@
       String(today.getMonth() + 1).padStart(2, "0"),
       String(today.getDate()).padStart(2, "0")
     ].join("-");
-    billDate.min = todayString;
-
     function updateEstimate() {
       if (!machine || !estimateValue) return;
       const rate = Number(machine.selectedOptions[0].dataset.rate);
@@ -477,7 +519,8 @@
       const rate = Number(billRate.value) || 0;
       const duration = Math.max(0, Number(billHours.value) || 0);
       const bhatta = Math.max(0, Number(bhattaInput.value) || 0);
-      billTotal.textContent = `₹${inr.format(rate * duration + bhatta)}`;
+      const diesel = Math.max(0, Number(dieselInput.value) || 0);
+      billTotal.textContent = `₹${inr.format(rate * duration + bhatta + diesel)}`;
     }
 
     function showBillStatus(message, isError = false) {
@@ -495,10 +538,14 @@
         typeof bill.phone !== "string" || typeof bill.date !== "string" ||
         typeof bill.work !== "string" || typeof bill.location !== "string" ||
         !Number.isFinite(bill.rate) || !Number.isFinite(bill.hours) ||
-        !Number.isFinite(bill.bhatta) || !Number.isFinite(bill.machine)
+        !Number.isFinite(bill.bhatta) || !Number.isFinite(bill.machine) ||
+        (bill.diesel !== undefined && (!Number.isFinite(bill.diesel) || bill.diesel < 0))
       )) {
         throw new Error("सेव किए गए बिल का डेटा सही प्रारूप में नहीं है।");
       }
+      bills.forEach((bill) => {
+        if (bill.diesel === undefined) bill.diesel = 0;
+      });
       return bills;
     }
 
@@ -507,7 +554,7 @@
     }
 
     function billPaymentUri(bill) {
-      const total = bill.rate * bill.hours + bill.bhatta;
+      const total = billAmount(bill);
       if (!Number.isFinite(total) || total <= 0) {
         throw new Error("बिल की कुल राशि से भुगतान QR नहीं बनाया जा सकता।");
       }
@@ -544,49 +591,125 @@
       return element;
     }
 
+    function billAmount(bill) {
+      return bill.rate * bill.hours + bill.bhatta + (bill.diesel || 0);
+    }
+
+    function formatBillDate(date) {
+      const [year, month, day] = date.split("-").map(Number);
+      return new Intl.DateTimeFormat("hi-IN", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      }).format(new Date(year, month - 1, day));
+    }
+
+    function createBillEntry(bill) {
+      const entry = document.createElement("article");
+      entry.className = "bill-entry";
+      const summary = document.createElement("div");
+      summary.className = "bill-summary";
+      const total = billAmount(bill);
+      summary.append(
+        createTextElement("p", `${bill.id} · ${bill.customer} · ₹${inr.format(total)}`),
+        createTextElement("p", `${bill.machine} HP · ${bill.hours} घंटे · ड्राइवर भत्ता ₹${inr.format(bill.bhatta)} · डीज़ल ₹${inr.format(bill.diesel || 0)}`)
+      );
+
+      const payment = document.createElement("div");
+      payment.className = "bill-payment";
+      const qrImage = document.createElement("img");
+      qrImage.src = billPaymentQr(bill);
+      qrImage.alt = `₹${inr.format(total)} भुगतान के लिए UPI QR`;
+      const upiId = createTextElement("span", "UPI ID: akkydongre-1@okaxis", "bill-upi-id");
+      const payLink = createTextElement("a", "UPI ऐप खोलें");
+      payLink.href = billPaymentUri(bill);
+      payment.append(qrImage, upiId, payLink);
+
+      const actions = document.createElement("div");
+      actions.className = "bill-actions";
+      const jpgButton = createTextElement("button", "JPG डाउनलोड करें");
+      jpgButton.type = "button";
+      jpgButton.addEventListener("click", () => downloadBillJpg(bill));
+      const printButton = createTextElement("button", "PDF डाउनलोड करें");
+      printButton.type = "button";
+      printButton.addEventListener("click", () => downloadBillPdf(bill));
+      const deleteButton = createTextElement("button", "हटाएं", "delete-bill");
+      deleteButton.type = "button";
+      deleteButton.addEventListener("click", () => deleteBill(bill.id));
+      actions.append(jpgButton, printButton, deleteButton);
+      entry.append(summary, payment, actions);
+      return entry;
+    }
+
     function renderBills(bills) {
       billList.replaceChildren();
+      const overallTotal = bills.reduce((sum, bill) => sum + billAmount(bill), 0);
+      billGrandTotal.textContent = bills.length
+        ? `सभी बिलों का कुल: ₹${inr.format(overallTotal)}`
+        : "";
       if (bills.length === 0) {
         billList.append(createTextElement("p", "अभी कोई बिल सेव नहीं है।"));
         return;
       }
 
+      const customers = new Map();
       bills.forEach((bill) => {
-        const entry = document.createElement("article");
-        entry.className = "bill-entry";
-        const summary = document.createElement("div");
-        summary.className = "bill-summary";
-        const total = bill.rate * bill.hours + bill.bhatta;
-        summary.append(
-          createTextElement("p", `${bill.id} · ${bill.customer} · ₹${inr.format(total)}`),
-          createTextElement("p", `${bill.date} · ${bill.machine} HP · ${bill.hours} घंटे · ड्राइवर भत्ता ₹${inr.format(bill.bhatta)}`)
-        );
-
-        const payment = document.createElement("div");
-        payment.className = "bill-payment";
-        const qrImage = document.createElement("img");
-        qrImage.src = billPaymentQr(bill);
-        qrImage.alt = `₹${inr.format(total)} भुगतान के लिए UPI QR`;
-        const upiId = createTextElement("span", "UPI ID: akkydongre-1@okaxis", "bill-upi-id");
-        const payLink = createTextElement("a", "UPI ऐप खोलें");
-        payLink.href = billPaymentUri(bill);
-        payment.append(qrImage, upiId, payLink);
-
-        const actions = document.createElement("div");
-        actions.className = "bill-actions";
-        const jpgButton = createTextElement("button", "JPG डाउनलोड करें");
-        jpgButton.type = "button";
-        jpgButton.addEventListener("click", () => downloadBillJpg(bill));
-        const printButton = createTextElement("button", "PDF डाउनलोड करें");
-        printButton.type = "button";
-        printButton.addEventListener("click", () => downloadBillPdf(bill));
-        const deleteButton = createTextElement("button", "हटाएं", "delete-bill");
-        deleteButton.type = "button";
-        deleteButton.addEventListener("click", () => deleteBill(bill.id));
-        actions.append(jpgButton, printButton, deleteButton);
-        entry.append(summary, payment, actions);
-        billList.append(entry);
+        const customerKey = bill.customer.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+        if (!customers.has(customerKey)) {
+          customers.set(customerKey, { name: bill.customer.trim(), bills: [] });
+        }
+        customers.get(customerKey).bills.push(bill);
       });
+
+      [...customers.values()]
+        .sort((left, right) => left.name.localeCompare(right.name, "hi"))
+        .forEach((customer) => {
+          const customerBills = customer.bills;
+          const customerTotal = customerBills.reduce((sum, bill) => sum + billAmount(bill), 0);
+          const customerGroup = document.createElement("section");
+          customerGroup.className = "bill-customer-group";
+          const customerHeading = document.createElement("div");
+          customerHeading.className = "bill-customer-heading";
+          customerHeading.append(
+            createTextElement("h3", customer.name),
+            createTextElement("span", `ग्राहक का कुल: ₹${inr.format(customerTotal)}`)
+          );
+          customerGroup.append(customerHeading);
+
+          const days = new Map();
+          customerBills.forEach((bill) => {
+            if (!days.has(bill.date)) days.set(bill.date, []);
+            days.get(bill.date).push(bill);
+          });
+          [...days.entries()]
+            .sort(([leftDate], [rightDate]) => rightDate.localeCompare(leftDate))
+            .forEach(([date, dayBills]) => {
+              const dayTotal = dayBills.reduce((sum, bill) => sum + billAmount(bill), 0);
+              const dayGroup = document.createElement("section");
+              dayGroup.className = "bill-day-group";
+              const dayHeading = document.createElement("div");
+              dayHeading.className = "bill-day-heading";
+              dayHeading.append(
+                createTextElement("h4", formatBillDate(date)),
+                createTextElement("span", `दिन का कुल: ₹${inr.format(dayTotal)}`)
+              );
+              dayGroup.append(dayHeading);
+              dayBills.forEach((bill) => dayGroup.append(createBillEntry(bill)));
+              customerGroup.append(dayGroup);
+            });
+          billList.append(customerGroup);
+      });
+    }
+
+    function shiftBillDate(days) {
+      const [year, month, day] = (billDate.value || todayString).split("-").map(Number);
+      const shiftedDate = new Date(year, month - 1, day + days);
+      billDate.value = [
+        shiftedDate.getFullYear(),
+        String(shiftedDate.getMonth() + 1).padStart(2, "0"),
+        String(shiftedDate.getDate()).padStart(2, "0")
+      ].join("-");
     }
 
     function wrapCanvasText(context, text, x, y, maxWidth, lineHeight) {
@@ -698,6 +821,7 @@
       context.font = "18px 'Nirmala UI', 'Mangal', sans-serif";
       y = wrapCanvasText(context, `मशीन किराया: ₹${inr.format(bill.rate * bill.hours)}`, 40, y, 540, 30);
       y = wrapCanvasText(context, `ड्राइवर भत्ता: ₹${inr.format(bill.bhatta)}`, 40, y + 8, 540, 30);
+      y = wrapCanvasText(context, `डीज़ल राशि: ₹${inr.format(bill.diesel || 0)}`, 40, y + 8, 540, 30);
       y += 10;
       context.beginPath();
       context.moveTo(40, y);
@@ -705,7 +829,7 @@
       context.stroke();
       context.font = "bold 24px 'Nirmala UI', 'Mangal', sans-serif";
       context.textAlign = "right";
-      context.fillText(`कुल बिल: ₹${inr.format(bill.rate * bill.hours + bill.bhatta)}`, 580, y + 42);
+      context.fillText(`कुल बिल: ₹${inr.format(billAmount(bill))}`, 580, y + 42);
 
       const paymentQr = await loadImage(billPaymentQr(bill));
       context.textAlign = "center";
@@ -808,6 +932,9 @@
     billHours.addEventListener("input", updateBillTotal);
     billRate.addEventListener("input", updateBillTotal);
     bhattaInput.addEventListener("input", updateBillTotal);
+    dieselInput.addEventListener("input", updateBillTotal);
+    previousBillDate.addEventListener("click", () => shiftBillDate(-1));
+    nextBillDate.addEventListener("click", () => shiftBillDate(1));
 
     if (form) form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -842,10 +969,12 @@
       const rate = Number(data.get("rate"));
       const hoursValue = Number(data.get("hours"));
       const bhatta = Number(data.get("bhatta"));
-      const total = rate * hoursValue + bhatta;
+      const diesel = Number(data.get("diesel"));
+      const total = rate * hoursValue + bhatta + diesel;
       if (!Number.isFinite(rate) || rate <= 0 || !Number.isFinite(hoursValue) || hoursValue < 0.1 ||
-          !Number.isFinite(bhatta) || bhatta < 0 || !Number.isFinite(total)) {
-        showBillStatus("मशीन दर, काम के घंटे और ड्राइवर भत्ता सही भरें।", true);
+          !Number.isFinite(bhatta) || bhatta < 0 || !Number.isFinite(diesel) || diesel < 0 ||
+          !Number.isFinite(total)) {
+        showBillStatus("मशीन दर, काम के घंटे, ड्राइवर भत्ता और डीज़ल राशि सही भरें।", true);
         return;
       }
 
@@ -859,7 +988,8 @@
         date: String(data.get("date")),
         work: String(data.get("work")),
         location: String(data.get("location")).trim(),
-        bhatta
+        bhatta,
+        diesel
       };
 
       try {
