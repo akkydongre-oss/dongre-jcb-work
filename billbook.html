@@ -446,11 +446,15 @@
             <input id="driver-bhatta" name="bhatta" type="number" min="0" step="0.01" value="0" required>
           </div>
           <div class="field">
+            <label for="driver-wages">ड्राइवर की मजदूरी (₹)</label>
+            <input id="driver-wages" name="wages" type="number" min="0" step="0.01" value="0" required>
+          </div>
+          <div class="field">
             <label for="diesel-amount">डीज़ल राशि (₹)</label>
             <input id="diesel-amount" name="diesel" type="number" min="0" step="0.01" value="0" required>
           </div>
           <div class="estimate" aria-live="polite">
-            <span>कुल बिल (मशीन किराया + ड्राइवर भत्ता + डीज़ल)</span>
+            <span>कुल बिल (मशीन किराया + ड्राइवर भत्ता + मजदूरी + डीज़ल)</span>
             <strong id="bill-total">₹900</strong>
           </div>
           <div class="estimate-note">मशीन किराया प्रति घंटे की दर × काम के घंटे से अपने-आप जुड़ जाएगा।</div>
@@ -491,6 +495,7 @@
     const billHours = document.getElementById("bill-hours");
     const billRate = document.getElementById("bill-rate");
     const bhattaInput = document.getElementById("driver-bhatta");
+    const wagesInput = document.getElementById("driver-wages");
     const dieselInput = document.getElementById("diesel-amount");
     const billTotal = document.getElementById("bill-total");
     const billDate = document.getElementById("bill-date");
@@ -519,8 +524,9 @@
       const rate = Number(billRate.value) || 0;
       const duration = Math.max(0, Number(billHours.value) || 0);
       const bhatta = Math.max(0, Number(bhattaInput.value) || 0);
+      const wages = Math.max(0, Number(wagesInput.value) || 0);
       const diesel = Math.max(0, Number(dieselInput.value) || 0);
-      billTotal.textContent = `₹${inr.format(rate * duration + bhatta + diesel)}`;
+      billTotal.textContent = `₹${inr.format(rate * duration + bhatta + wages + diesel)}`;
     }
 
     function showBillStatus(message, isError = false) {
@@ -539,11 +545,13 @@
         typeof bill.work !== "string" || typeof bill.location !== "string" ||
         !Number.isFinite(bill.rate) || !Number.isFinite(bill.hours) ||
         !Number.isFinite(bill.bhatta) || !Number.isFinite(bill.machine) ||
+        (bill.wages !== undefined && (!Number.isFinite(bill.wages) || bill.wages < 0)) ||
         (bill.diesel !== undefined && (!Number.isFinite(bill.diesel) || bill.diesel < 0))
       )) {
         throw new Error("सेव किए गए बिल का डेटा सही प्रारूप में नहीं है।");
       }
       bills.forEach((bill) => {
+        if (bill.wages === undefined) bill.wages = 0;
         if (bill.diesel === undefined) bill.diesel = 0;
       });
       return bills;
@@ -592,7 +600,7 @@
     }
 
     function billAmount(bill) {
-      return bill.rate * bill.hours + bill.bhatta + (bill.diesel || 0);
+      return bill.rate * bill.hours + bill.bhatta + (bill.wages || 0) + (bill.diesel || 0);
     }
 
     function formatBillDate(date) {
@@ -613,7 +621,7 @@
       const total = billAmount(bill);
       summary.append(
         createTextElement("p", `${bill.id} · ${bill.customer} · ₹${inr.format(total)}`),
-        createTextElement("p", `${bill.machine} HP · ${bill.hours} घंटे · ड्राइवर भत्ता ₹${inr.format(bill.bhatta)} · डीज़ल ₹${inr.format(bill.diesel || 0)}`)
+        createTextElement("p", `${bill.machine} HP · ${bill.hours} घंटे · ड्राइवर भत्ता ₹${inr.format(bill.bhatta)} · मजदूरी ₹${inr.format(bill.wages || 0)} · डीज़ल ₹${inr.format(bill.diesel || 0)}`)
       );
 
       const payment = document.createElement("div");
@@ -821,6 +829,7 @@
       context.font = "18px 'Nirmala UI', 'Mangal', sans-serif";
       y = wrapCanvasText(context, `मशीन किराया: ₹${inr.format(bill.rate * bill.hours)}`, 40, y, 540, 30);
       y = wrapCanvasText(context, `ड्राइवर भत्ता: ₹${inr.format(bill.bhatta)}`, 40, y + 8, 540, 30);
+      y = wrapCanvasText(context, `ड्राइवर की मजदूरी: ₹${inr.format(bill.wages || 0)}`, 40, y + 8, 540, 30);
       y = wrapCanvasText(context, `डीज़ल राशि: ₹${inr.format(bill.diesel || 0)}`, 40, y + 8, 540, 30);
       y += 10;
       context.beginPath();
@@ -932,6 +941,7 @@
     billHours.addEventListener("input", updateBillTotal);
     billRate.addEventListener("input", updateBillTotal);
     bhattaInput.addEventListener("input", updateBillTotal);
+    wagesInput.addEventListener("input", updateBillTotal);
     dieselInput.addEventListener("input", updateBillTotal);
     previousBillDate.addEventListener("click", () => shiftBillDate(-1));
     nextBillDate.addEventListener("click", () => shiftBillDate(1));
@@ -969,12 +979,13 @@
       const rate = Number(data.get("rate"));
       const hoursValue = Number(data.get("hours"));
       const bhatta = Number(data.get("bhatta"));
+      const wages = Number(data.get("wages"));
       const diesel = Number(data.get("diesel"));
-      const total = rate * hoursValue + bhatta + diesel;
+      const total = rate * hoursValue + bhatta + wages + diesel;
       if (!Number.isFinite(rate) || rate <= 0 || !Number.isFinite(hoursValue) || hoursValue < 0.1 ||
-          !Number.isFinite(bhatta) || bhatta < 0 || !Number.isFinite(diesel) || diesel < 0 ||
-          !Number.isFinite(total)) {
-        showBillStatus("मशीन दर, काम के घंटे, ड्राइवर भत्ता और डीज़ल राशि सही भरें।", true);
+          !Number.isFinite(bhatta) || bhatta < 0 || !Number.isFinite(wages) || wages < 0 ||
+          !Number.isFinite(diesel) || diesel < 0 || !Number.isFinite(total)) {
+        showBillStatus("मशीन दर, काम के घंटे, ड्राइवर भत्ता, मजदूरी और डीज़ल राशि सही भरें।", true);
         return;
       }
 
@@ -989,6 +1000,7 @@
         work: String(data.get("work")),
         location: String(data.get("location")).trim(),
         bhatta,
+        wages,
         diesel
       };
 
